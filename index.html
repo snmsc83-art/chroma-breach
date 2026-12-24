@@ -547,8 +547,15 @@
           if (!AudioCtx) return;
           ctx = new AudioCtx();
           masterGain = ctx.createGain();
-          masterGain.gain.value = enabled ? 0.28 : 0;
-          masterGain.connect(ctx.destination);
+          masterGain.gain.value = enabled ? 0.88 : 0;
+          const limiter = ctx.createDynamicsCompressor();
+          limiter.threshold.value = -6;
+          limiter.knee.value = 8;
+          limiter.ratio.value = 12;
+          limiter.attack.value = 0.002;
+          limiter.release.value = 0.08;
+          masterGain.connect(limiter);
+          limiter.connect(ctx.destination);
 
           const len = Math.floor(ctx.sampleRate * 0.2);
           noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -610,9 +617,9 @@
         setEnabled,
         isEnabled: () => enabled,
         shoot() {
-          playOsc(500, 175, 0.09, 'triangle', 0.55);
-          playOsc(210, 88, 0.07, 'sine', 0.5);
-          playNoise(0.04, 1900, 0.16);
+          playOsc(520, 170, 0.10, 'triangle', 0.82);
+          playOsc(220, 82, 0.09, 'sine', 0.85);
+          playNoise(0.05, 1800, 0.28);
         },
         pop(combo, count = 1) {
           const idx = Math.min(PENTATONIC.length - 1, Math.max(0, combo - 1));
@@ -708,7 +715,7 @@
           };
 
           if (hasYT && window.ytgame.system) {
-            if (typeof window.ytgame.system.isAudioEnabled === 'function') {
+            if (inPlayablesEnv && typeof window.ytgame.system.isAudioEnabled === 'function') {
               try { platformAudioEnabled = Boolean(window.ytgame.system.isAudioEnabled()); } catch (_) {}
             }
             if (typeof window.ytgame.system.onAudioEnabledChange === 'function') {
@@ -2485,6 +2492,7 @@
     }
 
     function startNewRun() {
+      AudioSys.unlock();
       resetBoard('PLAYING');
       syncAudioUI();
       lastTime = performance.now();
