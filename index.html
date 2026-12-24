@@ -378,6 +378,11 @@
     #bg-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
     #game-shell{z-index:2}
     #game-canvas{border-radius:0;box-shadow:none;filter:drop-shadow(0 8px 18px rgba(18,42,12,0.34))}
+    #reset-btn{position:absolute;left:calc(36px * var(--s));bottom:calc(40px * var(--s));width:calc(64px * var(--s));height:calc(64px * var(--s));border-radius:calc(14px * var(--s));border:calc(3.2px * var(--s)) solid #4a2109;background:linear-gradient(180deg,#f3a64b 0%,#d9812d 55%,#b55d17 100%);box-shadow:inset 0 calc(3px * var(--s)) 0 rgba(255,236,179,.72),inset 0 calc(-3.5px * var(--s)) 0 rgba(90,38,10,.45),0 calc(4px * var(--s)) 0 #4a2109,0 calc(8px * var(--s)) calc(14px * var(--s)) rgba(42,18,6,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(2px * var(--s));cursor:pointer;z-index:12;padding:0;transition:transform .08s ease,box-shadow .08s ease,filter .12s ease}
+    #reset-btn:hover{filter:brightness(1.07)}
+    #reset-btn:active{transform:translateY(calc(3px * var(--s)));box-shadow:inset 0 calc(2px * var(--s)) 0 rgba(255,236,179,.5),0 calc(1px * var(--s)) 0 #4a2109}
+    #reset-btn svg{width:calc(28px * var(--s));height:calc(28px * var(--s));filter:drop-shadow(0 calc(1.8px * var(--s)) 0 #3a1703)}
+    #reset-btn span{font-size:calc(11px * var(--s));font-weight:800;letter-spacing:.03em;color:#fff;line-height:1;-webkit-text-stroke:calc(2.4px * var(--s)) #3a1703;paint-order:stroke fill}
   </style>
 </head>
 <body>
@@ -406,6 +411,13 @@
       </div>
 
       <canvas id="game-canvas" aria-label="Chroma Breach Playfield"></canvas>
+      <button id="reset-btn" type="button" aria-label="Restart Game" title="Restart Game">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff6e2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        <span>RESET</span>
+      </button>
     </div>
 
     <div id="overlay" class="visible" role="dialog" aria-modal="true" aria-labelledby="ov-title">
@@ -2382,8 +2394,8 @@
 
       // Combo badge on left when combo >= 2
       if (state.combo >= 2) {
-        const lx = 62;
-        const ly = cy + 2;
+        const lx = 74;
+        const ly = GAME_CONFIG.dangerLineY - 30;
         ctx.fillStyle = '#f42c52';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3.2;
@@ -2621,6 +2633,20 @@
 
     function syncAudioUI() {
       AudioSys.setEnabled(PlayablesBridge.effectiveAudioEnabled);
+    }
+
+    const btnReset = document.getElementById('reset-btn');
+    if (btnReset) {
+      ['pointerdown', 'mousedown', 'touchstart'].forEach((ev) => {
+        btnReset.addEventListener(ev, (e) => e.stopPropagation());
+      });
+      btnReset.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (state.mode !== 'PLAYING' && state.mode !== 'PAUSED') return;
+        overlay.classList.remove('visible');
+        startNewRun();
+        spawnPopup(GAME_CONFIG.logicalWidth * 0.5, GAME_CONFIG.dangerLineY - 60, 'RESET!', '#ffe14d', 1.05);
+      });
     }
 
     function startNewRun() {
