@@ -457,9 +457,11 @@
       bulletSpeed: 920,
       fireCooldownSec: 0.16,
 
-      onboardingDurationSec: 30,
-      baseSpeed: 7,
-      speedRampPerSec: 0.22,
+      onboardingDurationSec: 45,
+      midPhaseSec: 120,
+      baseSpeed: 6.5,
+      speedRampEarly: 0.08,
+      speedRampMid: 0.14,
       maxSpeed: 34,
 
       rainbowChance: 0.06,
@@ -971,11 +973,18 @@
     }
 
     function getCurrentWallSpeed() {
-      if (state.elapsedSec <= GAME_CONFIG.onboardingDurationSec) {
+      const t = state.elapsedSec;
+      if (t <= GAME_CONFIG.onboardingDurationSec) {
         return GAME_CONFIG.baseSpeed;
       }
-      const extra = (state.elapsedSec - GAME_CONFIG.onboardingDurationSec) * GAME_CONFIG.speedRampPerSec;
-      return Math.min(GAME_CONFIG.maxSpeed, GAME_CONFIG.baseSpeed + extra);
+      if (t <= GAME_CONFIG.midPhaseSec) {
+        const earlyExtra = (t - GAME_CONFIG.onboardingDurationSec) * GAME_CONFIG.speedRampEarly;
+        return Math.min(GAME_CONFIG.maxSpeed, GAME_CONFIG.baseSpeed + earlyExtra);
+      }
+      const earlySpan = GAME_CONFIG.midPhaseSec - GAME_CONFIG.onboardingDurationSec;
+      const earlyTotal = earlySpan * GAME_CONFIG.speedRampEarly;
+      const midExtra = (t - GAME_CONFIG.midPhaseSec) * GAME_CONFIG.speedRampMid;
+      return Math.min(GAME_CONFIG.maxSpeed, GAME_CONFIG.baseSpeed + earlyTotal + midExtra);
     }
 
     // mood: 0 = classic happy, 1 = wink left, 2 = wink right, 3 = joyful open D, 4 = ^ ^ happy
