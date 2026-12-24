@@ -425,11 +425,6 @@
         <span class="badge" id="ov-badge">CHEERFUL CANNON PUZZLE</span>
         <h1 id="ov-title">CHROMA BREACH</h1>
         <p id="ov-desc">Drag &amp; release (or tap) to pop matching kawaii blocks. Bounce off the wooden walls to drop hanging clusters!</p>
-        <div class="legend-row" id="ov-legend">
-          <span class="legend-pill">Match = Chain Pop</span>
-          <span class="legend-pill">Wrong = Sticks</span>
-          <span class="legend-pill">Rainbow = 3x3</span>
-        </div>
         <div class="score-grid" id="ov-scores" style="display:none;">
           <div class="score-box">
             <div>Score</div>
@@ -1102,7 +1097,7 @@
       ovBadge.textContent = 'CHEERFUL CANNON PUZZLE';
       ovTitle.textContent = 'CHROMA BREACH';
       ovDesc.textContent = 'Drag & release (or tap) to pop matching kawaii blocks. Bounce off the wooden walls to drop hanging clusters!';
-      ovLegend.style.display = 'flex';
+      if (ovLegend) ovLegend.style.display = 'flex';
       if (state.best > 0) {
         ovScore.textContent = '0';
         ovBest.textContent = String(state.best);
@@ -1140,7 +1135,7 @@
       ovBadge.textContent = 'OH NO!';
       ovTitle.textContent = 'GAME OVER';
       ovDesc.textContent = `Survived ${Math.floor(state.elapsedSec)}s. ${!state.reviveUsed ? 'Revive once to clear 3 rows, or play again!' : 'Tap Play Again for a quick rematch!'}`;
-      ovLegend.style.display = 'none';
+      if (ovLegend) ovLegend.style.display = 'none';
       ovScore.textContent = String(state.score);
       ovBest.textContent = String(state.best);
       ovScores.style.display = 'grid';
@@ -2673,7 +2668,7 @@
         ovBadge.textContent = 'PAUSED';
         ovTitle.textContent = 'GAME PAUSED';
         ovDesc.textContent = 'Progress saved. Tap Resume to jump right back in!';
-        ovLegend.style.display = 'none';
+        if (ovLegend) ovLegend.style.display = 'none';
         ovScores.style.display = 'none';
         btnRevive.style.display = 'none';
         ovAdMsg.style.display = 'none';
