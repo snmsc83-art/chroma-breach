@@ -453,6 +453,7 @@
       dangerLineY: 486,
       cannonY: 568,
       bulletRadius: 13.5,
+      bulletHitRadius: 7.5,
       bulletSpeed: 920,
       fireCooldownSec: 0.16,
 
@@ -1457,8 +1458,7 @@
     }
 
     function stickBulletToGrid(bullet) {
-      state.combo = 0;
-      const col = Math.max(0, Math.min(GAME_CONFIG.cols - 1, Math.floor((bullet.x - SIDE_RAIL) / CELL)));
+      let col = Math.max(0, Math.min(GAME_CONFIG.cols - 1, Math.floor((bullet.x - SIDE_RAIL) / CELL)));
       let row = Math.max(0, Math.floor((bullet.y - state.wallOffsetY) / CELL_H));
 
       while (state.rows.length <= row) {
@@ -1481,6 +1481,7 @@
           }
           if (state.rows[cr][cc] === null) {
             row = cr;
+            col = cc;
             state.rows[cr][cc] = makeBlock(bullet.color, true);
             placed = true;
             break;
@@ -1495,7 +1496,58 @@
         state.rows[row][col] = makeBlock(bullet.color, true);
       }
 
+      // Check orthogonal neighbors (left, right, top, bottom) for same-color chain pop
+      const visited = new Set([`${row},${col}`]);
+      const queue = [[row, col]];
+      const matched = [];
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      while (queue.length > 0) {
+        const [r, c] = queue.shift();
+        matched.push([r, c]);
+        for (const [dr, dc] of dirs) {
+          const nr = r + dr;
+          const nc = c + dc;
+          const key = `${nr},${nc}`;
+          if (
+            nr >= 0 && nr < state.rows.length &&
+            nc >= 0 && nc < GAME_CONFIG.cols &&
+            !visited.has(key) &&
+            state.rows[nr][nc] &&
+            state.rows[nr][nc].type === bullet.color
+          ) {
+            visited.add(key);
+            queue.push([nr, nc]);
+          }
+        }
+      }
+
       const pos = cellCenter(row, col);
+      if (matched.length >= 2) {
+        const bt = BLOCK_TYPES[bullet.color];
+        for (const [r, c] of matched) {
+          const p = cellCenter(r, c);
+          spawnParticles(p.x, p.y, bt.burst, 9, matched.length >= 4);
+          state.rows[r][c] = null;
+        }
+        state.combo++;
+        const dropped = dropFloatingClusters();
+        surpriseNeighbors(row, col);
+        trimEmptyBottomRows();
+        awardPoints(matched.length, dropped, pos.x, pos.y, matched.length >= 4 ? 'CHAIN!' : '');
+        spawnRing(pos.x, pos.y, bt.mid, matched.length >= 3 ? 96 : 62);
+        if (state.combo >= 3 || dropped > 0) state.partyTimer = Math.max(state.partyTimer, 1.3);
+        if (matched.length >= 3 || dropped > 0) {
+          state.hitStopTimer = 0.042;
+          addTrauma(0.38);
+        } else {
+          addTrauma(0.16);
+        }
+        AudioSys.pop(state.combo, matched.length);
+        if (dropped > 0) AudioSys.drop(dropped);
+        return;
+      }
+
+      state.combo = 0;
       spawnPopup(pos.x, pos.y, 'STUCK!', '#ff4d6d', 0.95);
       addTrauma(0.18);
       AudioSys.stick();
@@ -1646,25 +1698,28 @@
           }
 
           let hit = null;
+          let bestDistSq = Infinity;
+          const hitRad = GAME_CONFIG.bulletHitRadius;
+          const hitRadSq = hitRad * hitRad;
           for (let r = state.rows.length - 1; r >= 0; r--) {
             const topY = state.wallOffsetY + r * CELL_H;
             const botY = topY + CELL_H;
-            if (b.y + GAME_CONFIG.bulletRadius < topY || b.y - GAME_CONFIG.bulletRadius > botY) continue;
+            if (b.y + hitRad < topY + 3 || b.y - hitRad > botY - 3) continue;
 
             for (let c = 0; c < GAME_CONFIG.cols; c++) {
               if (!state.rows[r][c]) continue;
-              const leftX = SIDE_RAIL + c * CELL + 2;
-              const rightX = SIDE_RAIL + (c + 1) * CELL - 2;
+              const leftX = SIDE_RAIL + c * CELL + 4;
+              const rightX = SIDE_RAIL + (c + 1) * CELL - 4;
               const closestX = Math.max(leftX, Math.min(b.x, rightX));
-              const closestY = Math.max(topY + 2, Math.min(b.y, botY - 2));
+              const closestY = Math.max(topY + 3, Math.min(b.y, botY - 3));
               const dx = b.x - closestX;
               const dy = b.y - closestY;
-              if (dx * dx + dy * dy <= GAME_CONFIG.bulletRadius * GAME_CONFIG.bulletRadius) {
+              const distSq = dx * dx + dy * dy;
+              if (distSq <= hitRadSq && distSq < bestDistSq) {
+                bestDistSq = distSq;
                 hit = { r, c };
-                break;
               }
             }
-            if (hit) break;
           }
 
           if (hit) {
@@ -2015,7 +2070,9 @@
 
       ctx.save();
       const step = 19;
-      for (let i = 0; i < 34; i++) {
+      const aimHitRad = GAME_CONFIG.bulletHitRadius;
+      const aimHitRadSq = aimHitRad * aimHitRad;
+      for (let i = 0; i < 46; i++) {
         x += dx * step;
         y += dy * step;
         if (x < SIDE_RAIL + GAME_CONFIG.bulletRadius) {
@@ -2025,12 +2082,24 @@
           x = GAME_CONFIG.logicalWidth - SIDE_RAIL - GAME_CONFIG.bulletRadius;
           dx = -Math.abs(dx);
         }
-        if (y <= Math.max(GAME_CONFIG.topSafeMargin, state.wallOffsetY)) break;
-        const c = Math.floor((x - SIDE_RAIL) / CELL);
-        const r = Math.floor((y - state.wallOffsetY) / CELL_H);
-        if (r >= 0 && r < state.rows.length && c >= 0 && c < GAME_CONFIG.cols && state.rows[r][c]) {
-          break;
+        if (y - GAME_CONFIG.bulletRadius <= Math.max(GAME_CONFIG.topSafeMargin, state.wallOffsetY)) break;
+        let aimHit = false;
+        const rMin = Math.max(0, Math.floor((y - aimHitRad - state.wallOffsetY) / CELL_H));
+        const rMax = Math.min(state.rows.length - 1, Math.floor((y + aimHitRad - state.wallOffsetY) / CELL_H));
+        for (let r = rMin; r <= rMax && !aimHit; r++) {
+          const topY = state.wallOffsetY + r * CELL_H;
+          const botY = topY + CELL_H;
+          for (let c = 0; c < GAME_CONFIG.cols; c++) {
+            if (!state.rows[r][c]) continue;
+            const leftX = SIDE_RAIL + c * CELL + 4;
+            const rightX = SIDE_RAIL + (c + 1) * CELL - 4;
+            const cx = Math.max(leftX, Math.min(x, rightX));
+            const cy = Math.max(topY + 3, Math.min(y, botY - 3));
+            const ex = x - cx, ey = y - cy;
+            if (ex * ex + ey * ey <= aimHitRadSq) { aimHit = true; break; }
+          }
         }
+        if (aimHit) break;
         if (i >= 3) {
           // Glossy 3D mini spheres matching mockup aim trail
           const rad = Math.max(3.6, 6.6 - i * 0.16);
